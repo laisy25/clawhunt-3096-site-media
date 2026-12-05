@@ -1,0 +1,2 @@
+这不是图片，只是一段文本。
+扩展名 .png 骗不过文件头魔数校验：upload 应当返回 415 image_magic_not_allowed。
