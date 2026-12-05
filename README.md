@@ -109,6 +109,15 @@ curl -X DELETE http://127.0.0.1:8080/api/site-admin/media/<media_id> -H "X-Org-I
 | alt_text | 去首尾空白后必填，字符数 ≤ 60 | `422 alt_text_required` / `alt_text_too_long` |
 | 裁剪 | `x/y/width/height` 必须同时提供、非负、宽高 > 0、不得越界；按 EXIF 方向摆正后的像素坐标裁剪 | `422 crop_incomplete` / `crop_invalid` / `crop_out_of_bounds` |
 
+两个边界口径：
+
+- **60 字怎么数**：`len(str)`，即 Unicode 码点计数。全角汉字、全角标点各计 1，emoji 计 1（组合
+  emoji 的多个码点按码点数），不做字节数换算。前端按同一口径校验即可。
+- **裁剪坐标在哪个坐标系**：先 `exif_transpose` 摆正，再按摆正后的像素坐标裁剪。例：手机竖拍照片
+  像素 1600×800、Orientation=6，摆正后是 800×1600，此时 `width=800,height=600` 取的是竖向图的
+  上部 800×600 区域；原图若带 Orientation 而未摆正，前端预览与后端裁剪会对不上。
+
+
 派生档位规则（`app/imaging.py: plan_widths`）：
 
 1. 480/960/1440/1920 中所有小于原宽的档位都生成；
