@@ -37,7 +37,8 @@ def _uuid_header(raw: str | None, name: str, default: uuid.UUID) -> uuid.UUID:
 
 def actor_from_headers(settings: Settings, headers) -> Actor:
     roles = [part.strip() for part in (headers.get("x-roles") or "").split(",") if part.strip()]
-    if roles and ROLE_SITE_ADMIN not in roles:
+    # 角色缺失与角色不符同样拒绝：身份必须由网关注入，不能靠「漏头就放行」
+    if ROLE_SITE_ADMIN not in roles:
         raise ApiError(
             "缺少 site_admin 角色，不能维护官网媒体",
             status_code=403,

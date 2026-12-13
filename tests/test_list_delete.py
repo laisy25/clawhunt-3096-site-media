@@ -95,10 +95,11 @@ def test_storage_keys_follow_the_documented_layout(client, headers, clean_object
     assert all(key.startswith(f"{prefix}/") for key in keys)
 
 
-def test_delete_referenced_media_returns_409_with_pages(client, headers, service, session, actor):
+def test_delete_referenced_media_returns_409_with_pages(client, headers, service, session, actor, clean_objects):
     """验收 3：被引用的媒体删除返回 409，并列出引用页面。"""
     media = _upload(client, headers, make_jpeg(1600, 1200), "referenced.jpg", "image/jpeg")
     media_id = uuid.UUID(media["id"])
+    objects_before = set(clean_objects.objects)
 
     page_a = uuid.uuid4()
     page_b = uuid.uuid4()
@@ -134,6 +135,7 @@ def test_delete_referenced_media_returns_409_with_pages(client, headers, service
         assert ref["url"].startswith("https://www.member-space.test/")
 
     # 409 之后图还在，且列表里 usage_count 是 2
+    assert set(clean_objects.objects) == objects_before, "409 不能先删对象"
     listing = client.get("/api/site-admin/media", headers=headers).json()
     assert listing["total"] == 1
     assert listing["items"][0]["usage_count"] == 2

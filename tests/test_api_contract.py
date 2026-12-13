@@ -1,7 +1,12 @@
-"""接口契约：三个接口存在、方法正确、错误模型统一。"""
+"""接口契约：三个接口存在、方法正确、错误模型统一、对外 URL 前缀可配置。"""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from fastapi.testclient import TestClient
+
+from app.api import create_app
 from tests.conftest import files_payload, make_jpeg
 
 
@@ -58,3 +63,27 @@ def test_list_escapes_sql_like_wildcards(client, headers):
 
     underscore = client.get("/api/site-admin/media", params={"file_name": "100_"}, headers=headers)
     assert underscore.json()["total"] == 0
+
+
+def test_public_media_prefix_from_settings_is_used(
+    settings, session_factory, storage, clean_objects, headers
+):
+    """MEDIA_PUBLIC_PREFIX 必须真的生效：换前缀只改配置，对象 key 不动。"""
+    custom = replace(settings, media_public_prefix="/static")
+    client = TestClient(create_app(custom, session_factory, storage))
+    response = client.post(
+        "/api/site-admin/media",
+        files=files_payload(make_jpeg(800, 600), "prefix.jpg", "image/jpeg"),
+        data={"alt_text": "自定义公开前缀"},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    expected = "https://www.member-space.test/static/"
+    assert body["url"].startswith(expected), body["url"]
+    for variant in body["variants"]:
+        assert variant["url"].startswith(expected), variant["url"]
+    # 对象 key 仍是桶内的 media/ 前缀（反向代理映射不受影响）
+    assert any(key.startswith("media/") for key in clean_objects.objects)
+    # 默认配置不受影响
+    assert settings.media_public_prefix == "/media"

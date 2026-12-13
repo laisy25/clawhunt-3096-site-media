@@ -63,6 +63,7 @@ curl -X POST http://127.0.0.1:8080/api/site-admin/media \
 ```
 
 同一个站点重复上传内容相同的图（按清洗后内容的 SHA-256）会直接返回已有记录，`deduplicated=true`。
+去重命中时**保留首次入库的 `alt_text` 与 `file_name`**，不会用后一次的值覆盖；要改文案请走页面侧的更新流程。
 
 ### 2. 列表
 
@@ -141,7 +142,7 @@ curl -X DELETE http://127.0.0.1:8080/api/site-admin/media/<media_id> -H "X-Org-I
 | `S3_REGION` | 否 | SigV4 区域，默认 `cn-north-1` |
 | `S3_SESSION_TOKEN` | 否 | 临时凭证时的会话 token |
 | `MEDIA_PUBLIC_BASE_URL` | 否 | 官网域名，例 `https://www.member-space.test`；留空则响应只给相对路径 |
-| `MEDIA_PUBLIC_PREFIX` | 否 | 对外路径前缀，默认 `/media` |
+| `MEDIA_PUBLIC_PREFIX` | 否 | 对外路径前缀，默认 `/media`；桶内 key 始终是 `media/…`，换前缀只改这里 |
 | `MEDIA_MAX_UPLOAD_BYTES` | 否 | 默认 `5242880`（5MB）。**默认值就是验收值**，覆盖只用于非验收环境 |
 | `MEDIA_DERIVATIVE_WIDTHS` | 否 | 默认 `480,960,1440,1920` |
 | `MEDIA_ALT_TEXT_MAX_CHARS` | 否 | 默认 `60` |
@@ -151,11 +152,13 @@ curl -X DELETE http://127.0.0.1:8080/api/site-admin/media/<media_id> -H "X-Org-I
 ## 与外部系统的对接点
 
 - **S2-IAM（身份与数据范围）**：`app/api.py: actor_from_headers` 是接口桩。它从 `X-Org-Id`、`X-Site-Id`、
-  `X-Actor-Id`、`X-Roles` 取身份，并要求 `site_admin` 角色；接真 S2-IAM 时只替换这一个依赖，
-  路由与业务代码不动。缺省值 **只用于本地联调**，生产必须由网关注入，不允许客户端自报。
+  `X-Actor-Id`、`X-Roles` 取身份；**缺少 `X-Roles` 或其中没有 `site_admin` 一律 `403 forbidden`**，
+  不会因为漏带请求头而放行。接真 S2-IAM 时只替换这一个依赖，路由与业务代码不动。
+  缺省租户值 **只用于本地联调**，生产必须由网关注入，不允许客户端自报。
 - **反向代理（`/media/` → 桶内 `media/`）**：桶里的 key 是 `media/<org>/<site>/<media_id>/<档位>.webp`，
-  对外路径就是 `/media/...`。`deploy/nginx-media.conf` 是等价配置示例（只读、长缓存、按后缀给 Content-Type，
-  不暴露桶地址）。
+  对外路径默认就是 `/media/...`（前缀可用 `MEDIA_PUBLIC_PREFIX` 改，例如 `/static`，桶内 key 不动）。
+  `deploy/nginx-media.conf` 是等价配置示例（只读、长缓存、按后缀给 Content-Type，
+  不暴露桶地址）；若改了公开前缀，代理的 `location` 要同步改成同一前缀。
 - **S3 兼容网关**：`app/storage.py` 是自带的 SigV4 客户端，只依赖 httpx；路径式寻址，
   对 MinIO / 云厂商 S3 网关/ AWS S3 通用。生产建议再加一层网关侧的生命周期与防篡改策略。
 - **官网页面保存流程**：页面保存时调用 `MediaService.attach_usage(...)`（同一事务内）登记引用，
@@ -182,7 +185,7 @@ python -m pytest                     # 全量用例，见 evidence/tests.txt
 本机实跑结果（Windows 11 / Python 3.14 / PostgreSQL 16 / S3 替身验签）：
 
 ```
-=============================== 51 passed, 1 warning in 43.70s ===============================
+=============================== 53 passed, 1 warning in 48.81s ===============================
 ```
 
 四条验收标准与用例的对应关系（逐条 -v 输出见 `evidence/ac-assertions.txt`）：
@@ -196,8 +199,9 @@ python -m pytest                     # 全量用例，见 evidence/tests.txt
 
 测试需要 **真 PostgreSQL 16**：设置 `PG_BIN` 指向 `initdb/pg_ctl/postgres` 所在目录（或 `PG_TEST_DSN`
 直接用外部库）。没有外部库时，`tests/conftest.py` 会自己 `initdb` 一个临时实例、跑完 `pg_ctl stop` 并删除数据目录；
-Windows 上通过 `PG_HIDDEN_START`（默认 `../clawhunt-mcp/pg-hidden-start.vbs`）用 `wscript` 隐藏启动，
-不起前台 `postgres.exe`。对象存储用 `tests/fake_s3.py`：**起真实 HTTP 服务并逐字节复核 SigV4 签名与
+Windows 上若存在 `PG_HIDDEN_START`（**可选，脚本不在本仓库内**，默认找 `../clawhunt-mcp/pg-hidden-start.vbs`）
+就用 `wscript` 隐藏启动；找不到时自动退回 `pg_ctl start -w`（本轮在 Windows 上就是走这条回退路径实跑的）。
+对象存储用 `tests/fake_s3.py`：**起真实 HTTP 服务并逐字节复核 SigV4 签名与
 `x-amz-content-sha256`**，签名不对直接 403，所以客户端签名与请求体完整性是被真实验证过的。
 
 ```bash
@@ -214,10 +218,10 @@ python tools/run_oracle.py                               # 临时 PG + 迁移 + 
 `pg_ctl stop -m immediate` 并删数据目录，不依赖任何外部服务；两者的实跑记录分别是
 `evidence/http-smoke.txt` 与 `evidence/oracle-run.txt`。
 
-51 个用例覆盖：魔数/扩展名/声明类型/损坏文件/超过 5MB/空文件/alt 边界/角色、GPS 与 EXIF 全清、
-档位（800、400、2400、1600、1920、480）、EXIF 方向、裁剪（成功/越界/缺参/负值）、去重、
+53 个用例覆盖：魔数/扩展名/声明类型/损坏文件/超过 5MB/空文件/alt 边界/角色（含漏带角色头必须 403）、
+GPS 与 EXIF 全清、档位（800、400、2400、1600、1920、480）、EXIF 方向、裁剪（成功/越界/缺参/负值）、去重、
 列表筛选分页、软删除、409 引用清单、计数对账、站点隔离、SigV4 验签与读写删、Alembic 升降级、
-对象存储写失败补偿、删对象失败补偿标记、接口契约与 LIKE 通配符转义。
+对外路径前缀可配置、对象存储写失败补偿、删对象失败补偿标记、接口契约与 LIKE 通配符转义。
 
 ## 独立对照（不 import 被测代码）
 
@@ -243,7 +247,7 @@ pytest 与被测代码共用同一份实现，规则抄错时用例会跟着错�
 ```
 app/            config 错误码 模型 会话 影像处理 存储客户端 服务 接口 入口
 alembic/        迁移（0001_site_media）
-tests/          51 个用例 + 真 HTTP 的 S3 替身
+tests/          53 个用例 + 真 HTTP 的 S3 替身
 tools/          pg_local（临时 PG 实例）、make_samples、make_evidence、oracle_widths、oracle_usage、seed_usage、
                 run_oracle（一键复跑对照）、smoke_http（真 uvicorn 的 HTTP 冒烟）
 deploy/         nginx 反向代理示例

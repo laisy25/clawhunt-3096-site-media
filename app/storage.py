@@ -70,9 +70,16 @@ class S3Storage:
     def url_for(self, key: str) -> str:
         return f"{self._scheme}://{self._netloc}{self._canonical_uri(key)}"
 
-    def public_path(self, key: str) -> str:
-        """对象 key → 官网对外路径（/media/...），反向代理负责转发到桶。"""
-        return f"/{key.lstrip('/')}"
+    def public_path(self, key: str, prefix: str = "/media") -> str:
+        """对象 key → 官网对外路径（默认 /media/...），反向代理负责转发到桶。
+
+        桶内固定以 `media/` 打头，对外前缀由 MEDIA_PUBLIC_PREFIX 决定（默认 /media），
+        所以换前缀只需要改配置，对象 key 与反向代理映射都不动。
+        """
+        tail = key.lstrip("/")
+        if tail.startswith("media/"):
+            tail = tail[len("media/") :]
+        return f"{prefix.rstrip('/')}/{tail}"
 
     # ---------------------------------------------------------------- 签名
     def signed_headers(

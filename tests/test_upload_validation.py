@@ -183,6 +183,21 @@ def test_role_header_is_enforced(client):
     assert response.json()["code"] == "forbidden"
 
 
+def test_missing_role_header_is_rejected(client):
+    """漏带 X-Roles 不能等于放行：身份必须由网关注入。"""
+    response = client.post(
+        "/api/site-admin/media",
+        files=files_payload(make_jpeg(80, 60), "photo.jpg", "image/jpeg"),
+        data={"alt_text": "没带角色头"},
+    )
+    assert response.status_code == 403
+    assert response.json()["code"] == "forbidden"
+    assert response.json()["required_role"] == "site_admin"
+
+    listing = client.get("/api/site-admin/media")
+    assert listing.status_code == 403
+
+
 def test_corrupt_jpeg_with_valid_magic_is_rejected(client, headers):
     corrupt = b"\xff\xd8\xff\xe0" + b"broken-payload" * 8
     response = client.post(

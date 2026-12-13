@@ -446,13 +446,19 @@ class MediaService:
         return int(fixed or 0)
 
     # ------------------------------------------------------------ 序列化
+    def _public_url(self, key: str) -> str:
+        """对象 key → 对外 URL：前缀取 MEDIA_PUBLIC_PREFIX，域名取 MEDIA_PUBLIC_BASE_URL。"""
+        return self.settings.public_url(
+            self.storage.public_path(key, self.settings.media_public_prefix)
+        )
+
     def to_variant_out(self, variant: SiteMediaVariant) -> VariantOut:
         return VariantOut(
             width=variant.width,
             height=variant.height,
             format=variant.format,
             bytes=variant.size_bytes,
-            url=self.settings.public_url(self.storage.public_path(variant.storage_key)),
+            url=self._public_url(variant.storage_key),
         )
 
     def to_media_out(self, media: SiteMedia) -> MediaOut:
@@ -466,7 +472,7 @@ class MediaService:
             alt_text=media.alt_text,
             checksum_sha256=media.checksum_sha256,
             usage_count=media.usage_count,
-            url=self.settings.public_url(self.storage.public_path(media.original_key)),
+            url=self._public_url(media.original_key),
             variants=[self.to_variant_out(variant) for variant in media.variants],
             created_at=media.created_at,
             created_by=media.created_by,

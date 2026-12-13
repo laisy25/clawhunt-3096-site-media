@@ -10,13 +10,13 @@ rc=0
 
 上传 samples/plain_800x600.jpg → 原宽=800 派生宽度=[480, 800] deduplicated=False
 
-$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/seed_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d --pages samples/pages.json
-媒体 7eaddea9 有效引用行 2 条，site_media.usage_count=2
-下一步：python tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/seed_usage.py --media bf3d1010-9565-4e3e-97a7-327f86be8569 --pages samples/pages.json
+媒体 bf3d1010 有效引用行 2 条，site_media.usage_count=2
+下一步：python tools/oracle_usage.py --media bf3d1010-9565-4e3e-97a7-327f86be8569
 rc=0
 
-$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
-OK   7eaddea9 expected=2 actual=2 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media bf3d1010-9565-4e3e-97a7-327f86be8569
+OK   bf3d1010 expected=2 actual=2 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
 
 对账 1 条：失败 0
 rc=0
@@ -37,21 +37,21 @@ OK   width=2400  expected=[480, 960, 1440, 1920] actual=[480, 960, 1440, 1920]
 rc=0
 
 $ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_widths.py --db
-OK   7eaddea9 原宽=800 expected=[480, 800] actual=[480, 800]
+OK   bf3d1010 原宽=800 expected=[480, 800] actual=[480, 800]
 
 比对 1 条记录：失败 0
 rc=0
 
 负例：把 site_media.usage_count 改成 7，再跑一次 oracle_usage（预期 rc=1）
 
-$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
-FAIL 7eaddea9 expected=2 actual=7 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media bf3d1010-9565-4e3e-97a7-327f86be8569
+FAIL bf3d1010 expected=2 actual=7 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
 
 对账 1 条：失败 1
 rc=1
 
-$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
-OK   7eaddea9 expected=2 actual=2 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media bf3d1010-9565-4e3e-97a7-327f86be8569
+OK   bf3d1010 expected=2 actual=2 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
 
 对账 1 条：失败 0
 rc=0
