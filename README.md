@@ -69,7 +69,7 @@ curl -X POST http://127.0.0.1:8080/api/site-admin/media \
 
 ```bash
 curl "http://127.0.0.1:8080/api/site-admin/media?file_name=spring&mime=image/png&page=1&page_size=20" \
-  -H "X-Org-Id: …" -H "X-Site-Id: …"
+  -H "X-Org-Id: …" -H "X-Site-Id: …" -H "X-Roles: site_admin"
 ```
 
 返回 `{items, total, page, page_size, pages}`；`file_name` 是大小写不敏感的模糊匹配（`%`、`_` 已转义），
@@ -78,7 +78,8 @@ curl "http://127.0.0.1:8080/api/site-admin/media?file_name=spring&mime=image/png
 ### 3. 删除
 
 ```bash
-curl -X DELETE http://127.0.0.1:8080/api/site-admin/media/<media_id> -H "X-Org-Id: …" -H "X-Site-Id: …"
+curl -X DELETE http://127.0.0.1:8080/api/site-admin/media/<media_id> \
+  -H "X-Org-Id: …" -H "X-Site-Id: …" -H "X-Roles: site_admin"
 ```
 
 - 无引用：`200`，返回 `{id, deleted_at, storage_cleanup, removed_variants}`，记录软删除、对象异步清理
@@ -153,7 +154,9 @@ curl -X DELETE http://127.0.0.1:8080/api/site-admin/media/<media_id> -H "X-Org-I
 
 - **S2-IAM（身份与数据范围）**：`app/api.py: actor_from_headers` 是接口桩。它从 `X-Org-Id`、`X-Site-Id`、
   `X-Actor-Id`、`X-Roles` 取身份；**缺少 `X-Roles` 或其中没有 `site_admin` 一律 `403 forbidden`**，
-  不会因为漏带请求头而放行。接真 S2-IAM 时只替换这一个依赖，路由与业务代码不动。
+  不会因为漏带请求头而放行。三个接口（含 `GET` 与 `DELETE`）都要带该头。
+  角色按精确值匹配、**区分大小写**：`X-Roles: SITE_ADMIN` 同样 403，网关需注入小写 `site_admin`；
+  逗号分隔的多角色（如 `crm_sales,site_admin`）命中一个即可。接真 S2-IAM 时只替换这一个依赖，路由与业务代码不动。
   缺省租户值 **只用于本地联调**，生产必须由网关注入，不允许客户端自报。
 - **反向代理（`/media/` → 桶内 `media/`）**：桶里的 key 是 `media/<org>/<site>/<media_id>/<档位>.webp`，
   对外路径默认就是 `/media/...`（前缀可用 `MEDIA_PUBLIC_PREFIX` 改，例如 `/static`，桶内 key 不动）。
@@ -185,7 +188,7 @@ python -m pytest                     # 全量用例，见 evidence/tests.txt
 本机实跑结果（Windows 11 / Python 3.14 / PostgreSQL 16 / S3 替身验签）：
 
 ```
-=============================== 53 passed, 1 warning in 48.81s ===============================
+=============================== 53 passed, 1 warning in 49.55s ===============================
 ```
 
 四条验收标准与用例的对应关系（逐条 -v 输出见 `evidence/ac-assertions.txt`）：

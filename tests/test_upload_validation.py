@@ -183,8 +183,8 @@ def test_role_header_is_enforced(client):
     assert response.json()["code"] == "forbidden"
 
 
-def test_missing_role_header_is_rejected(client):
-    """漏带 X-Roles 不能等于放行：身份必须由网关注入。"""
+def test_missing_role_header_is_rejected(client, headers):
+    """漏带 X-Roles 不能等于放行：身份必须由网关注入。三个接口一致。"""
     response = client.post(
         "/api/site-admin/media",
         files=files_payload(make_jpeg(80, 60), "photo.jpg", "image/jpeg"),
@@ -196,6 +196,24 @@ def test_missing_role_header_is_rejected(client):
 
     listing = client.get("/api/site-admin/media")
     assert listing.status_code == 403
+
+    # DELETE 是最有破坏性的接口，同样不能漏带角色就放行；且 403 后记录必须还在
+    created = client.post(
+        "/api/site-admin/media",
+        files=files_payload(make_jpeg(90, 70), "delete-me.jpg", "image/jpeg"),
+        data={"alt_text": "删除鉴权用例"},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    media_id = created.json()["id"]
+    deleted = client.delete(f"/api/site-admin/media/{media_id}")
+    assert deleted.status_code == 403
+    assert deleted.json()["code"] == "forbidden"
+
+    still_there = client.get(
+        "/api/site-admin/media", params={"page_size": 100}, headers=headers
+    ).json()
+    assert media_id in [item["id"] for item in still_there["items"]]
 
 
 def test_corrupt_jpeg_with_valid_magic_is_rejected(client, headers):
