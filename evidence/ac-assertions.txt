@@ -1,11 +1,18 @@
 S4-SITE-036 · 四条验收标准的逐条实跑记录（-v，逐用例断言）
+环境：Windows 11 (10.0.26300) / Python 3.14.0 / PostgreSQL 16 / pytest 9.2.0
 命令：python -m pytest -v --no-header <4 个验收用例>
+
+==================== pytest 原始输出（未裁剪） ====================
+C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
 ============================= test session starts =============================
 collecting ... collected 4 items
 
-tests/test_exif_and_derivatives.py::test_gps_and_all_exif_removed_from_every_output PASSED [ 25%]
+tests/test_upload_validation.py::test_png_extension_with_text_content_is_rejected PASSED [ 25%]
 tests/test_exif_and_derivatives.py::test_width_800_generates_480_and_800_only PASSED [ 50%]
-tests/test_upload_validation.py::test_png_extension_with_text_content_is_rejected PASSED [ 75%]
+tests/test_exif_and_derivatives.py::test_gps_and_all_exif_removed_from_every_output PASSED [ 75%]
 tests/test_list_delete.py::test_delete_referenced_media_returns_409_with_pages PASSED [100%]
 
 ============================== warnings summary ===============================
@@ -14,4 +21,4 @@ tests/test_list_delete.py::test_delete_referenced_media_returns_409_with_pages P
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================== 4 passed, 1 warning in 9.61s =========================
+======================== 4 passed, 1 warning in 13.06s ========================

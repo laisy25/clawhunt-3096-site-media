@@ -1,0 +1,62 @@
+S4-SITE-036 · 独立对照脚本实跑记录（三个 oracle 脚本都不 import app/）
+环境：Windows-11-10.0.26300-SP0 / Python 3.14.0
+数据库：PostgreSQL 16
+依赖：Pillow 12.1.1 / psycopg 3.3.9 / SQLAlchemy 2.1.9 / Alembic 1.20.1
+
+临时实例：PostgreSQL 16 @ 127.0.0.1:15440（数据目录跑完即删）
+
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe -m alembic upgrade head
+rc=0
+
+上传 samples/plain_800x600.jpg → 原宽=800 派生宽度=[480, 800] deduplicated=False
+
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/seed_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d --pages samples/pages.json
+媒体 7eaddea9 有效引用行 2 条，site_media.usage_count=2
+下一步：python tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
+rc=0
+
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
+OK   7eaddea9 expected=2 actual=2 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
+
+对账 1 条：失败 0
+rc=0
+
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_widths.py --self-test
+OK   width=300   expected=[300] actual=[300]
+OK   width=479   expected=[479] actual=[479]
+OK   width=480   expected=[480] actual=[480]
+OK   width=800   expected=[480, 800] actual=[480, 800]
+OK   width=959   expected=[480, 959] actual=[480, 959]
+OK   width=960   expected=[480, 960] actual=[480, 960]
+OK   width=1440  expected=[480, 960, 1440] actual=[480, 960, 1440]
+OK   width=1920  expected=[480, 960, 1440, 1920] actual=[480, 960, 1440, 1920]
+OK   width=1921  expected=[480, 960, 1440, 1920] actual=[480, 960, 1440, 1920]
+OK   width=2400  expected=[480, 960, 1440, 1920] actual=[480, 960, 1440, 1920]
+
+随机与邻界宽度 208 个 + 标准答案 10 条：失败 0
+rc=0
+
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_widths.py --db
+OK   7eaddea9 原宽=800 expected=[480, 800] actual=[480, 800]
+
+比对 1 条记录：失败 0
+rc=0
+
+负例：把 site_media.usage_count 改成 7，再跑一次 oracle_usage（预期 rc=1）
+
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
+FAIL 7eaddea9 expected=2 actual=7 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
+
+对账 1 条：失败 1
+rc=1
+
+$ C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe tools/oracle_usage.py --media 7eaddea9-8454-464e-a9f1-42cb8b63463d
+OK   7eaddea9 expected=2 actual=2 references=[{'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero'}, {'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner'}]
+
+对账 1 条：失败 0
+rc=0
+
+清理：临时实例已 pg_ctl stop -m immediate；数据目录已删=True；清理前存在=True
+清理后 var 目录内容=[]
+
+全部对照通过（含 1 条预期失败的负例）

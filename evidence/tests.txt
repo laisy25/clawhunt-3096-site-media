@@ -1,29 +1,34 @@
 S4-SITE-036 · 官网媒体接口 · 实跑证据
-生成时间：2026-12-05T07:45:00+00:00
+生成时间：2026-12-13T02:00:32+00:00
 平台：Windows-11-10.0.26300-SP0
 Python：3.14.0 (C:\Users\36315\AppData\Local\Programs\Python\Python314\python.exe)
-PostgreSQL：postgres (PostgreSQL) 16.9
+数据库：PostgreSQL 16
 FastAPI 0.141.1 / SQLAlchemy 2.1.9 / Alembic 1.20.1 / Pillow 12.1.1 / pytest 9.2.0
 依赖：真 PostgreSQL 16 实例（initdb 临时集群）+ 真 HTTP 的 S3 兼容端点替身（SigV4 逐字节验签）
 命令：python -m pytest（工作目录：仓库根）
 
 ==================== pytest 原始输出 ====================
+C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
 ============================= test session starts =============================
 platform win32 -- Python 3.14.0, pytest-9.2.0, pluggy-1.7.0
-Using --randomly-seed=796203077
+Using --randomly-seed=2811493303
 rootdir: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\clawhunt-3096
 configfile: pytest.ini
 testpaths: tests
-plugins: anyio-4.15.1, hypothesis-6.170.28, cov-7.1.0, randomly-5.1.0, rerunfailures-16.7, xdist-3.8.0
+plugins: anyio-4.15.1, hypothesis-6.170.28, locust-2.48.0, asyncio-1.5.0, cov-7.1.0, randomly-5.1.0, rerunfailures-16.7, xdist-3.8.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
 collected 51 items
 
-tests\test_upload_validation.py ................                         [ 31%]
-tests\test_storage_sigv4.py ......                                       [ 43%]
-tests\test_api_contract.py ....                                          [ 50%]
-tests\test_exif_and_derivatives.py ..........                            [ 70%]
-tests\test_list_delete.py ...........                                    [ 92%]
-tests\test_failure_paths.py ..                                           [ 96%]
-tests\test_migrations.py ..                                              [100%]
+tests\test_migrations.py ..                                              [  3%]
+tests\test_list_delete.py ...........                                    [ 25%]
+tests\test_exif_and_derivatives.py ..........                            [ 45%]
+tests\test_storage_sigv4.py ......                                       [ 56%]
+tests\test_api_contract.py ....                                          [ 64%]
+tests\test_upload_validation.py ................                         [ 96%]
+tests\test_failure_paths.py ..                                           [100%]
 
 ============================== warnings summary ===============================
 ..\..\..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1
@@ -31,4 +36,4 @@ tests\test_migrations.py ..                                              [100%]
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================= 51 passed, 1 warning in 35.62s ========================
+======================= 51 passed, 1 warning in 43.70s ========================

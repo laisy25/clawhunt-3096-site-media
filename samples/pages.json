@@ -1,0 +1,12 @@
+[
+  {
+    "page_title": "关于我们",
+    "page_slug": "about-us",
+    "block_key": "hero"
+  },
+  {
+    "page_title": "联系我们",
+    "page_slug": "contact",
+    "block_key": "banner"
+  }
+]

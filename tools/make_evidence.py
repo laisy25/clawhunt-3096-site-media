@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -30,13 +31,16 @@ def package_version(name: str) -> str:
 
 
 def postgres_version() -> str:
+    """按交付口径只写大版本（PostgreSQL 16），不写小版本号。"""
     exe = PG_BIN / ("postgres.exe" if os.name == "nt" else "postgres")
     if not exe.exists():
         return f"未找到 {exe}"
     completed = subprocess.run(
         [str(exe), "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
-    return (completed.stdout or completed.stderr).strip()
+    raw = (completed.stdout or completed.stderr).strip()
+    match = re.search(r"PostgreSQL\)?\s+(\d+)", raw)
+    return f"PostgreSQL {match.group(1)}" if match else raw
 
 
 def main() -> int:
@@ -44,13 +48,14 @@ def main() -> int:
     completed = subprocess.run(
         [sys.executable, "-m", "pytest"],
         cwd=ROOT,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,  # 合并到同一流，保证证据里的行序与终端一致
         text=True,
         encoding="utf-8",
         errors="replace",
         env=env,
     )
-    output = (completed.stdout or "") + (completed.stderr or "")
+    output = completed.stdout or ""
     summary = output.strip().splitlines()[-1] if output.strip() else "<no output>"
 
     header = [
@@ -58,7 +63,7 @@ def main() -> int:
         f"生成时间：{datetime.now(timezone.utc).isoformat(timespec='seconds')}",
         f"平台：{platform.platform()}",
         f"Python：{platform.python_version()} ({sys.executable})",
-        f"PostgreSQL：{postgres_version()}",
+        f"数据库：{postgres_version()}",
         f"FastAPI {package_version('fastapi')} / SQLAlchemy {package_version('sqlalchemy')} "
         f"/ Alembic {package_version('alembic')} / Pillow {package_version('pillow')} "
         f"/ pytest {package_version('pytest')}",

@@ -179,10 +179,10 @@ python -m pip install -r requirements.txt
 python -m pytest                     # 全量用例，见 evidence/tests.txt
 ```
 
-本机实跑结果（Windows 11 / Python 3.14 / PostgreSQL 16.9 / S3 替身验签）：
+本机实跑结果（Windows 11 / Python 3.14 / PostgreSQL 16 / S3 替身验签）：
 
 ```
-=============================== 51 passed, 1 warning in 35.62s ===============================
+=============================== 51 passed, 1 warning in 43.70s ===============================
 ```
 
 四条验收标准与用例的对应关系（逐条 -v 输出见 `evidence/ac-assertions.txt`）：
@@ -206,12 +206,37 @@ python -m pytest tests/test_exif_and_derivatives.py -v   # 验收 1、2：GPS �
 python -m pytest tests/test_list_delete.py -v            # 验收 3：409 + 引用页面清单
 python -m pytest tests/test_migrations.py -v             # Alembic 升/降级
 python tools/make_evidence.py                            # 重跑并刷新 evidence/tests.txt
+python tools/smoke_http.py                               # 起真 uvicorn，四条验收在真 HTTP 上逐条打一遍
+python tools/run_oracle.py                               # 临时 PG + 迁移 + 三个 oracle + 1 条负例，一键复跑
 ```
+
+`tools/smoke_http.py` 与 `tools/run_oracle.py` 都会自己 `initdb` 临时 PostgreSQL 16、跑完
+`pg_ctl stop -m immediate` 并删数据目录，不依赖任何外部服务；两者的实跑记录分别是
+`evidence/http-smoke.txt` 与 `evidence/oracle-run.txt`。
 
 51 个用例覆盖：魔数/扩展名/声明类型/损坏文件/超过 5MB/空文件/alt 边界/角色、GPS 与 EXIF 全清、
 档位（800、400、2400、1600、1920、480）、EXIF 方向、裁剪（成功/越界/缺参/负值）、去重、
 列表筛选分页、软删除、409 引用清单、计数对账、站点隔离、SigV4 验签与读写删、Alembic 升降级、
 对象存储写失败补偿、删对象失败补偿标记、接口契约与 LIKE 通配符转义。
+
+## 独立对照（不 import 被测代码）
+
+pytest 与被测代码共用同一份实现，规则抄错时用例会跟着错。下面三个脚本走另一条路径算标准答案，
+任一不一致即非零退出（都不 `import app/`，只依赖 Pillow / psycopg）：
+
+| 脚本 | 核对什么 | 命令 |
+| --- | --- | --- |
+| `tools/oracle_widths.py` | 按验收规则独立重算档位，遍历标准答案表与随机/邻界宽度；`--db` 再与 `site_media_variant` 的实存宽度、对象 key 逐档比对 | `python tools/oracle_widths.py --self-test`／`python tools/oracle_widths.py --db` |
+| `tools/oracle_usage.py` | 直接数 `site_media_usage` 的有效行，与接口返回的 `site_media.usage_count` 对账（验收 3 的引用计数） | `python tools/oracle_usage.py --media <uuid>` |
+| `tools/seed_usage.py` | 页面保存流程（本单外）未上线时的过渡灌注：幂等写引用行，让验收方不必等它上线就能复现 409 | `python tools/seed_usage.py --media <uuid> --pages pages.json` |
+
+`samples/pages.json` 就是上面命令用的页面清单样例（`page_title` / `page_slug` / `block_key`，`page_id` 缺省时按 slug 用 uuid5 稳定生成），
+两条记录对应验收 3 的「关于我们 / about-us / hero」与「联系我们 / contact / banner」。
+
+实跑记录见 `evidence/oracle-run.txt`，其中包含一条负例：把 `usage_count` 改成 7 后 `oracle_usage` 返回 rc=1，
+说明"对账一致"不是脚本恒绿。`--db` 与 `oracle_usage.py` 需要 `DATABASE_URL`（`postgresql://` 与
+`postgresql+psycopg://` 两种写法都接受）。`seed_usage.py --clear-only` 只清除引用、不重新灌注，
+用来演示「解除引用后即可删除」；`tools/run_oracle.py` 会把上面这串步骤（含负例）一键跑完。
 
 ## 目录
 
@@ -219,10 +244,11 @@ python tools/make_evidence.py                            # 重跑并刷新 evide
 app/            config 错误码 模型 会话 影像处理 存储客户端 服务 接口 入口
 alembic/        迁移（0001_site_media）
 tests/          51 个用例 + 真 HTTP 的 S3 替身
-tools/          pg_local（临时 PG 实例）、make_samples、make_evidence
+tools/          pg_local（临时 PG 实例）、make_samples、make_evidence、oracle_widths、oracle_usage、seed_usage、
+                run_oracle（一键复跑对照）、smoke_http（真 uvicorn 的 HTTP 冒烟）
 deploy/         nginx 反向代理示例
-samples/        样例图片（含带 GPS 的 JPG 与伪装成 .png 的文本）
-evidence/       tests.txt 实跑输出
+samples/        样例图片（含带 GPS 的 JPG 与伪装成 .png 的文本）、pages.json 引用页面样例
+evidence/       tests.txt、ac-assertions.txt、http-smoke.txt 实跑输出；oracle-run.txt 独立对照记录
 ```
 
 ## 范围与边界

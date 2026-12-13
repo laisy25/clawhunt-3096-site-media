@@ -1,0 +1,53 @@
+S4-SITE-036 · 真 HTTP 冒烟（真 uvicorn 进程 + 真 PostgreSQL 16 + 真 HTTP S3 替身）
+环境：Windows-11-10.0.26300-SP0 / Python 3.14.0
+数据库：PostgreSQL 16
+依赖：fastapi 0.141.1 / uvicorn 0.52.4 / httpx 0.28.1 / Pillow 12.1.1
+
+临时实例：PostgreSQL 16 @ 127.0.0.1:15440（数据目录跑完即删）
+
+$ python -m alembic upgrade head
+PASS alembic upgrade head rc=0
+
+$ uvicorn app.main:build_app --factory --port 52936  →  http://127.0.0.1:52936/healthz 200
+PASS 上传带 GPS 的 JPG → 201
+     原图 1600x1200，派生档位 [480, 960, 1440, 1600]
+PASS 1600px 原图的派生档位 = [480, 960, 1440, 1600]
+     original.jpg   exif_tags=0 gps={}
+     480w.webp      exif_tags=0 gps={}
+     960w.webp      exif_tags=0 gps={}
+     1440w.webp     exif_tags=0 gps={}
+     1600w.webp     exif_tags=0 gps={}
+PASS 验收 1：5 个对象（原图 + 全部派生图）都读不到 GPS/EXIF
+PASS 上传 800px 原图 → 201
+     原图 800x600，派生档位 [480, 800]
+PASS 验收 2：800px 原图只出 [480, 800]，不出现 960 及以上
+PASS 派生高度 [360, 600]
+PASS 上传扩展名 .png、内容是文本的文件 → 415
+     code=image_magic_not_allowed message=仅接受 JPG、PNG、WebP，且以文件头判定真实类型
+PASS 验收 4：错误码 image_magic_not_allowed
+PASS 拒绝时未写任何对象（8 → 8）
+
+$ python tools/seed_usage.py --media <800px 媒体> --pages samples/pages.json
+媒体 57b8ee58 有效引用行 2 条，site_media.usage_count=2
+下一步：python tools/oracle_usage.py --media 57b8ee58-5a4c-44ec-b17d-1cfa9c2f25b0
+PASS seed_usage rc=0
+PASS DELETE 被引用的媒体 → 409
+     code=media_in_use usage_count=2 references=[{'page_id': '15709f77-5513-5c52-aaa5-51c5ee596246', 'page_title': '关于我们', 'page_slug': 'about-us', 'block_key': 'hero', 'url': 'https://www.member-space.test/about-us'}, {'page_id': '8b6d3ba0-e8d0-547d-b28d-07cb06639304', 'page_title': '联系我们', 'page_slug': 'contact', 'block_key': 'banner', 'url': 'https://www.member-space.test/contact'}]
+PASS 验收 3：引用页面清单 = ['关于我们', '联系我们']
+PASS usage_count=2
+PASS 409 后列表仍有 2 条（图片未被删除），实际 2
+
+$ python tools/seed_usage.py --media <800px 媒体> --pages samples/pages.json --clear-only
+媒体 57b8ee58 已清除有效引用 2 条，当前有效引用行 0 条，site_media.usage_count=0
+下一步：python tools/oracle_usage.py --media 57b8ee58-5a4c-44ec-b17d-1cfa9c2f25b0
+PASS seed_usage --clear-only rc=0
+PASS 解除引用后 DELETE → 200
+     storage_cleanup=done removed_variants=2
+PASS 软删除后列表只剩 1 条，实际 1
+PASS 被删除的记录不再出现在列表里
+
+uvicorn 进程已终止（rc=1），日志 var\uvicorn-smoke.log
+清理：pg_ctl stop -m immediate；数据目录已删=True（清理前存在=True）
+清理后 var 目录内容=[]
+
+四条验收在真 HTTP 上全部通过（1 → 2 → 4 → 3 顺序执行）
